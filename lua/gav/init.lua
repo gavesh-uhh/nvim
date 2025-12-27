@@ -3,6 +3,7 @@ vim.g.localmapleader = " "
 vim.g.markdown_fenced_languages = {
   "ts=typescript",
 }
+
 require("gav.remap")
 require("gav.set")
 require("gav.lazy")
@@ -13,3 +14,4 @@ vim.api.nvim_create_autocmd({ "BufWrite" }, {
   group = vim.api.nvim_create_augroup("svelte-lsp-restarter", { clear = true }),
   command = "LspRestart svelte",
 })
+

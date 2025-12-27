@@ -5,81 +5,378 @@ return {
     "hrsh7th/cmp-nvim-lsp",
     { "antosha417/nvim-lsp-file-operations", config = true },
     { "folke/neodev.nvim",                   opts = {} },
+    { "folke/trouble.nvim",                  opts = { use_diagnostic_signs = true } },
   },
   config = function()
     local lspconfig = require("lspconfig")
-    local mason_lspconfig = require("mason-lspconfig")
     local cmp_nvim_lsp = require("cmp_nvim_lsp")
 
-    vim.api.nvim_create_autocmd("LspAttach", {
-      group = vim.api.nvim_create_augroup("UserLspConfig", {}),
-      callback = function(event)
-        local map = function(keys, func, desc)
-          vim.keymap.set("n", keys, func, { buffer = event.buf, desc = "LSP: " .. desc })
-        end
+    -- ============================================================================
+    -- LSP ON_ATTACH FUNCTION
+    -- ============================================================================
+    local on_attach = function(client, bufnr)
+      local opts = { buffer = bufnr, remap = false }
+      local keymap = vim.keymap
 
-        map("gd", require("telescope.builtin").lsp_definitions, "[G]oto [D]efinition")
-        map("gr", require("telescope.builtin").lsp_references, "[G]oto [R]eferences")
-        map("gI", require("telescope.builtin").lsp_implementations, "[G]oto [I]mplementation")
-        map("<leader>D", require("telescope.builtin").lsp_type_definitions, "Type [D]efinition")
-        map("<leader>ds", require("telescope.builtin").lsp_document_symbols, "[D]ocument [S]ymbols")
-        map("<leader>ws", require("telescope.builtin").lsp_dynamic_workspace_symbols, "[W]orkspace [S]ymbols")
-        map("<leader>rn", vim.lsp.buf.rename, "[R]e[n]ame")
-        map("<leader>ca", vim.lsp.buf.code_action, "[C]ode [A]ction")
-        map("K", vim.lsp.buf.hover, "Hover Documentation")
-        map("gD", vim.lsp.buf.declaration, "[G]oto [D]eclaration")
+      -- Disable formatting for specific servers
+      if client.name == "ts_ls" or client.name == "tsserver" then
+        client.server_capabilities.documentFormattingProvider = false
+        client.server_capabilities.documentRangeFormattingProvider = false
+      end
 
-        local client = vim.lsp.get_client_by_id(event.data.client_id)
-        if client and client.server_capabilities.documentHighlightProvider then
-          local highlight_augroup = vim.api.nvim_create_augroup("LspHighlight", {})
-          vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
-            group = highlight_augroup,
-            buffer = event.buf,
-            callback = vim.lsp.buf.document_highlight,
-          })
-          vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
-            group = highlight_augroup,
-            buffer = event.buf,
-            callback = vim.lsp.buf.clear_references,
-          })
-        end
-      end,
-    })
+      -- LSP keymaps
+      keymap.set("n", "gd", require("telescope.builtin").lsp_definitions, opts)
+      keymap.set("n", "gr", require("telescope.builtin").lsp_references, opts)
+      keymap.set("n", "gI", require("telescope.builtin").lsp_implementations, opts)
+      keymap.set("n", "D", require("telescope.builtin").lsp_type_definitions, opts)
+      keymap.set("n", "ds", require("telescope.builtin").lsp_document_symbols, opts)
+      keymap.set("n", "ws", require("telescope.builtin").lsp_dynamic_workspace_symbols, opts)
+      keymap.set("n", "<leader>rn", vim.lsp.buf.rename, opts)
+      keymap.set({ "n", "v" }, "<leader>ca", vim.lsp.buf.code_action, opts)
+      keymap.set("n", "K", vim.lsp.buf.hover, opts)
+      keymap.set("n", "gD", vim.lsp.buf.declaration, opts)
+      keymap.set("n", "<leader>rs", ":LspRestart<CR>", opts)
 
+      -- Format on save for supported servers (excluding ts_ls)
+      if client.server_capabilities.documentFormattingProvider then
+        vim.api.nvim_create_autocmd("BufWritePre", {
+          buffer = bufnr,
+          callback = function()
+            vim.lsp.buf.format({ async = false })
+          end,
+        })
+      end
+
+      -- Document highlight
+      if client.server_capabilities.documentHighlightProvider then
+        local highlight_augroup = vim.api.nvim_create_augroup("LspHighlight_" .. bufnr, { clear = true })
+        vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
+          group = highlight_augroup,
+          buffer = bufnr,
+          callback = vim.lsp.buf.document_highlight,
+        })
+        vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
+          group = highlight_augroup,
+          buffer = bufnr,
+          callback = vim.lsp.buf.clear_references,
+        })
+      end
+
+      -- Signature help
+      if client.server_capabilities.signatureHelpProvider then
+        keymap.set("i", "<C-k>", vim.lsp.buf.signature_help, opts)
+      end
+    end
+
+    -- ============================================================================
+    -- LSP CAPABILITIES
+    -- ============================================================================
     local capabilities = cmp_nvim_lsp.default_capabilities()
+    capabilities.textDocument.completion.completionItem.snippetSupport = true
+    capabilities.textDocument.completion.completionItem.resolveSupport = {
+      properties = {
+        "documentation",
+        "detail",
+        "additionalTextEdits",
+      },
+    }
 
-    local signs = { Error = " ", Warn = " ", Hint = "󰠠 ", Info = " " }
+    -- ============================================================================
+    -- DIAGNOSTIC SIGNS
+    -- ============================================================================
+    local signs = { Error = " ", Warn = " ", Hint = "󰠠 ", Info = " " }
     for type, icon in pairs(signs) do
       local hl = "DiagnosticSign" .. type
       vim.fn.sign_define(hl, { text = icon, texthl = hl, numhl = "" })
     end
 
-    mason_lspconfig.setup_handlers({
-      function(server_name)
-        lspconfig[server_name].setup({
-          capabilities = capabilities,
+    -- ============================================================================
+    -- DIAGNOSTIC CONFIGURATION
+    -- ============================================================================
+    vim.diagnostic.config({
+      virtual_text = {
+        prefix = "●",
+        spacing = 4,
+      },
+      signs = {
+        active = signs,
+      },
+      underline = true,
+      update_in_insert = false,
+      severity_sort = true,
+      float = {
+        border = "rounded",
+        source = "always",
+        header = "",
+        prefix = "",
+      },
+    })
+
+    -- Hover borders
+    vim.lsp.handlers["textDocument/hover"] = vim.lsp.with(vim.lsp.handlers.hover, {
+      border = "rounded",
+    })
+
+    vim.lsp.handlers["textDocument/signatureHelp"] = vim.lsp.with(vim.lsp.handlers.signature_help, {
+      border = "rounded",
+    })
+
+    -- ============================================================================
+    -- MASON LSP CONFIGURATION
+    -- ============================================================================
+    require("mason-lspconfig").setup({
+      ensure_installed = {
+        "lua_ls",
+        "ts_ls",
+        "denols",
+        "eslint",
+        "rust_analyzer",
+        "pyright",
+        "clangd",
+        "jsonls",
+        "yamlls",
+        "cssls",
+        "html",
+        "emmet_ls",
+        "tailwindcss",
+        "svelte",
+        "astro",
+        "prismals",
+        "graphql",
+      },
+      handlers = {
+        function(server_name)
+          lspconfig[server_name].setup({
+            on_attach = on_attach,
+            capabilities = capabilities,
+          })
+        end,
+      },
+    })
+
+    -- ============================================================================
+    -- SPECIFIC LSP SERVER CONFIGURATIONS
+    -- ============================================================================
+
+    -- Lua LSP
+    lspconfig.lua_ls.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+      settings = {
+        Lua = {
+          diagnostics = {
+            globals = { "vim" },
+          },
+          workspace = {
+            library = {
+              [vim.fn.expand("$VIMRUNTIME/lua")] = true,
+              [vim.fn.stdpath("config") .. "/lua"] = true,
+            },
+            checkThirdParty = false,
+          },
+          telemetry = {
+            enable = false,
+          },
+        },
+      },
+    })
+
+    -- TypeScript/JavaScript LSP (formatting disabled)
+    lspconfig.ts_ls.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+      root_dir = function(filename)
+        local denoRootDir = lspconfig.util.root_pattern("deno.json", "deno.jsonc")(filename)
+        if denoRootDir then
+          return nil
+        end
+        return lspconfig.util.root_pattern("package.json", "tsconfig.json", "jsconfig.json")(filename)
+      end,
+      single_file_support = false,
+      settings = {
+        typescript = {
+          inlayHints = {
+            includeInlayParameterNameHints = "all",
+            includeInlayParameterNameHintsWhenArgumentMatchesName = false,
+            includeInlayFunctionParameterTypeHints = true,
+            includeInlayVariableTypeHints = true,
+            includeInlayPropertyDeclarationTypeHints = true,
+            includeInlayFunctionLikeReturnTypeHints = true,
+            includeInlayEnumMemberValueHints = true,
+          },
+        },
+        javascript = {
+          inlayHints = {
+            includeInlayParameterNameHints = "all",
+            includeInlayParameterNameHintsWhenArgumentMatchesName = false,
+            includeInlayFunctionParameterTypeHints = true,
+            includeInlayVariableTypeHints = true,
+            includeInlayPropertyDeclarationTypeHints = true,
+            includeInlayFunctionLikeReturnTypeHints = true,
+            includeInlayEnumMemberValueHints = true,
+          },
+        },
+      },
+    })
+
+    -- Deno LSP
+    lspconfig.denols.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+      root_dir = lspconfig.util.root_pattern("deno.json", "deno.jsonc"),
+      init_options = {
+        lint = true,
+        unstable = true,
+        suggest = {
+          imports = {
+            hosts = {
+              ["https://deno.land"] = true,
+              ["https://cdn.nest.land"] = true,
+              ["https://crux.land"] = true,
+            },
+          },
+        },
+      },
+    })
+
+    -- ESLint LSP
+    lspconfig.eslint.setup({
+      on_attach = function(client, bufnr)
+        on_attach(client, bufnr)
+        vim.api.nvim_create_autocmd("BufWritePre", {
+          buffer = bufnr,
+          command = "EslintFixAll",
         })
       end,
-    })
-
-    lspconfig.denols.setup({
-      root_dir = lspconfig.util.root_pattern("deno.json", "deno.jsonc"),
-      capabilities = cmp_nvim_lsp.default_capabilities(),
-      init_options = {
-        enable = true,
-        lint = true,
-        unstable = false,
+      capabilities = capabilities,
+      settings = {
+        workingDirectory = { mode = "auto" },
       },
-      on_attach = function(client, _)
-        -- Disabled DenoLSP formatting and linting
-        client.server_capabilities.documentFormattingProvider = false
-        client.server_capabilities.documentRangeFormattingProvider = false
-      end,
     })
 
-    lspconfig.ts_ls.setup {
-      root_dir = lspconfig.util.root_pattern("package.json"),
-      single_file_support = false
-    }
+    -- Rust LSP
+    lspconfig.rust_analyzer.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+      settings = {
+        ["rust-analyzer"] = {
+          cargo = {
+            allFeatures = true,
+          },
+          checkOnSave = {
+            command = "clippy",
+          },
+        },
+      },
+    })
+
+    -- Python LSP
+    lspconfig.pyright.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+      settings = {
+        python = {
+          analysis = {
+            typeCheckingMode = "basic",
+            autoSearchPaths = true,
+            useLibraryCodeForTypes = true,
+          },
+        },
+      },
+    })
+
+    -- C/C++ LSP
+    lspconfig.clangd.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+      cmd = {
+        "clangd",
+        "--background-index",
+        "--clang-tidy",
+        "--header-insertion=iwyu",
+        "--completion-style=detailed",
+        "--function-arg-placeholders",
+      },
+    })
+
+    -- JSON LSP
+    lspconfig.jsonls.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+    })
+
+    -- YAML LSP
+    lspconfig.yamlls.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+      settings = {
+        yaml = {
+          schemas = {
+            ["https://json.schemastore.org/github-workflow.json"] = "/.github/workflows/*",
+            ["https://raw.githubusercontent.com/compose-spec/compose-spec/master/schema/compose-spec.json"] =
+            "docker-compose*.yml",
+          },
+        },
+      },
+    })
+
+    -- CSS LSP
+    lspconfig.cssls.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+    })
+
+    -- HTML LSP
+    lspconfig.html.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+    })
+
+    -- Emmet LSP
+    lspconfig.emmet_ls.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+      filetypes = {
+        "html",
+        "css",
+        "scss",
+        "sass",
+        "less",
+        "javascript",
+        "javascriptreact",
+        "typescript",
+        "typescriptreact",
+      },
+    })
+
+    -- Tailwind CSS LSP
+    lspconfig.tailwindcss.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+    })
+
+    -- Svelte LSP
+    lspconfig.svelte.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+    })
+
+    -- Astro LSP
+    lspconfig.astro.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+    })
+
+    -- Prisma LSP
+    lspconfig.prismals.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+    })
+
+    -- GraphQL LSP
+    lspconfig.graphql.setup({
+      on_attach = on_attach,
+      capabilities = capabilities,
+    })
   end,
 }

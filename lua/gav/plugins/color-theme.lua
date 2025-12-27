@@ -1,11 +1,11 @@
 return {
-  "Yazeed1s/oh-lucy.nvim",
-  version = false,
+  "tiesen243/vercel.nvim",
   lazy = false,
   priority = 1000,
   config = function()
-    vim.g.oh_lucy_italic_comments = true
-    vim.g.oh_lucy_italic_functions = true
-    vim.cmd([[colorscheme oh-lucy]])
+    require("vercel").setup({
+      theme = "dark"
+    })
+    vim.cmd.colorscheme("vercel")
   end,
 }
