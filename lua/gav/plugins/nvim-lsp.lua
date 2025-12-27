@@ -11,6 +11,19 @@ return {
     local lspconfig = require("lspconfig")
     local cmp_nvim_lsp = require("cmp_nvim_lsp")
 
+    -- DISABLE AUTOSAVE
+    vim.api.nvim_create_autocmd("LspAttach", {
+      callback = function(args)
+        local client = vim.lsp.get_client_by_id(args.data.client_id)
+        if client and (client.name == "ts_ls" or client.name == "denols") then
+          client.server_capabilities.documentFormattingProvider = false
+          client.server_capabilities.documentRangeFormattingProvider = false
+          -- Also disable formatexpr
+          vim.bo[args.buf].formatexpr = nil
+        end
+      end,
+    })
+
     -- ============================================================================
     -- LSP ON_ATTACH FUNCTION
     -- ============================================================================
@@ -18,8 +31,8 @@ return {
       local opts = { buffer = bufnr, remap = false }
       local keymap = vim.keymap
 
-      -- Disable formatting for specific servers
-      if client.name == "ts_ls" or client.name == "tsserver" then
+      -- COMPLETELY disable formatting for TypeScript and Deno servers
+      if client.name == "ts_ls" or client.name == "denols" then
         client.server_capabilities.documentFormattingProvider = false
         client.server_capabilities.documentRangeFormattingProvider = false
       end
@@ -37,8 +50,10 @@ return {
       keymap.set("n", "gD", vim.lsp.buf.declaration, opts)
       keymap.set("n", "<leader>rs", ":LspRestart<CR>", opts)
 
-      -- Format on save for supported servers (excluding ts_ls)
-      if client.server_capabilities.documentFormattingProvider then
+      -- Format on save ONLY for servers that are NOT ts_ls or denols
+      if client.server_capabilities.documentFormattingProvider
+          and client.name ~= "ts_ls"
+          and client.name ~= "denols" then
         vim.api.nvim_create_autocmd("BufWritePre", {
           buffer = bufnr,
           callback = function()
@@ -181,7 +196,7 @@ return {
       },
     })
 
-    -- TypeScript/JavaScript LSP (formatting disabled)
+    -- TypeScript/JavaScript LSP - FORMATTING COMPLETELY DISABLED
     lspconfig.ts_ls.setup({
       on_attach = on_attach,
       capabilities = capabilities,
@@ -195,6 +210,9 @@ return {
       single_file_support = false,
       settings = {
         typescript = {
+          format = {
+            enable = false,
+          },
           inlayHints = {
             includeInlayParameterNameHints = "all",
             includeInlayParameterNameHintsWhenArgumentMatchesName = false,
@@ -206,6 +224,9 @@ return {
           },
         },
         javascript = {
+          format = {
+            enable = false,
+          },
           inlayHints = {
             includeInlayParameterNameHints = "all",
             includeInlayParameterNameHintsWhenArgumentMatchesName = false,
@@ -219,12 +240,13 @@ return {
       },
     })
 
-    -- Deno LSP
+    -- Deno LSP - FORMATTING COMPLETELY DISABLED
     lspconfig.denols.setup({
       on_attach = on_attach,
       capabilities = capabilities,
       root_dir = lspconfig.util.root_pattern("deno.json", "deno.jsonc"),
       init_options = {
+        enable = true,
         lint = true,
         unstable = true,
         suggest = {
