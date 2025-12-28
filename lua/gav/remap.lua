@@ -107,7 +107,7 @@ keymap.set("n", "<leader>fc", "<cmd>Telescope grep_string<CR>", { desc = "Grep s
 
 -- These will be set up in the LSP configuration
 -- gd - goto definition
--- gr - goto references  
+-- gr - goto references
 -- gI - goto implementation
 -- <leader>D - type definition
 -- <leader>ds - document symbols

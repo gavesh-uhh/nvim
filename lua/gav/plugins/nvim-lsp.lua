@@ -8,6 +8,15 @@ return {
     { "folke/trouble.nvim",                  opts = { use_diagnostic_signs = true } },
   },
   config = function()
+    --
+    local notify = vim.notify
+    vim.notify = function(msg, ...)
+      if msg:match("lspconfig") then
+        return
+      end
+      notify(msg, ...)
+    end
+
     local lspconfig = require("lspconfig")
     local cmp_nvim_lsp = require("cmp_nvim_lsp")
 
@@ -18,26 +27,20 @@ return {
         if client and (client.name == "ts_ls" or client.name == "denols") then
           client.server_capabilities.documentFormattingProvider = false
           client.server_capabilities.documentRangeFormattingProvider = false
-          -- Also disable formatexpr
           vim.bo[args.buf].formatexpr = nil
         end
       end,
     })
 
-    -- ============================================================================
-    -- LSP ON_ATTACH FUNCTION
-    -- ============================================================================
     local on_attach = function(client, bufnr)
       local opts = { buffer = bufnr, remap = false }
       local keymap = vim.keymap
 
-      -- COMPLETELY disable formatting for TypeScript and Deno servers
       if client.name == "ts_ls" or client.name == "denols" then
         client.server_capabilities.documentFormattingProvider = false
         client.server_capabilities.documentRangeFormattingProvider = false
       end
 
-      -- LSP keymaps
       keymap.set("n", "gd", require("telescope.builtin").lsp_definitions, opts)
       keymap.set("n", "gr", require("telescope.builtin").lsp_references, opts)
       keymap.set("n", "gI", require("telescope.builtin").lsp_implementations, opts)
@@ -50,7 +53,6 @@ return {
       keymap.set("n", "gD", vim.lsp.buf.declaration, opts)
       keymap.set("n", "<leader>rs", ":LspRestart<CR>", opts)
 
-      -- Format on save ONLY for servers that are NOT ts_ls or denols
       if client.server_capabilities.documentFormattingProvider
           and client.name ~= "ts_ls"
           and client.name ~= "denols" then
@@ -62,7 +64,6 @@ return {
         })
       end
 
-      -- Document highlight
       if client.server_capabilities.documentHighlightProvider then
         local highlight_augroup = vim.api.nvim_create_augroup("LspHighlight_" .. bufnr, { clear = true })
         vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
@@ -77,15 +78,11 @@ return {
         })
       end
 
-      -- Signature help
       if client.server_capabilities.signatureHelpProvider then
         keymap.set("i", "<C-k>", vim.lsp.buf.signature_help, opts)
       end
     end
 
-    -- ============================================================================
-    -- LSP CAPABILITIES
-    -- ============================================================================
     local capabilities = cmp_nvim_lsp.default_capabilities()
     capabilities.textDocument.completion.completionItem.snippetSupport = true
     capabilities.textDocument.completion.completionItem.resolveSupport = {
@@ -96,18 +93,12 @@ return {
       },
     }
 
-    -- ============================================================================
-    -- DIAGNOSTIC SIGNS
-    -- ============================================================================
     local signs = { Error = " ", Warn = " ", Hint = "󰠠 ", Info = " " }
     for type, icon in pairs(signs) do
       local hl = "DiagnosticSign" .. type
       vim.fn.sign_define(hl, { text = icon, texthl = hl, numhl = "" })
     end
 
-    -- ============================================================================
-    -- DIAGNOSTIC CONFIGURATION
-    -- ============================================================================
     vim.diagnostic.config({
       virtual_text = {
         prefix = "●",
@@ -127,7 +118,6 @@ return {
       },
     })
 
-    -- Hover borders
     vim.lsp.handlers["textDocument/hover"] = vim.lsp.with(vim.lsp.handlers.hover, {
       border = "rounded",
     })
@@ -136,9 +126,6 @@ return {
       border = "rounded",
     })
 
-    -- ============================================================================
-    -- MASON LSP CONFIGURATION
-    -- ============================================================================
     require("mason-lspconfig").setup({
       ensure_installed = {
         "lua_ls",
@@ -168,10 +155,6 @@ return {
         end,
       },
     })
-
-    -- ============================================================================
-    -- SPECIFIC LSP SERVER CONFIGURATIONS
-    -- ============================================================================
 
     -- Lua LSP
     lspconfig.lua_ls.setup({
