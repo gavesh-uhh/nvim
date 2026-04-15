@@ -27,15 +27,15 @@ return {
 
 		keymap.set(
 			"n",
-			"<leader>q",
+			"<leader>ha",
 			harpoon_mark.add_file,
-			{ noremap = true, silent = true, desc = "[Harpoon] Add to Harpoon" }
+			{ noremap = true, silent = true, desc = "[Harpoon] Add file" }
 		)
 		keymap.set(
 			"n",
-			"<C-e>",
+			"<leader>hh",
 			harpoon_ui.toggle_quick_menu,
-			{ noremap = true, silent = true, desc = "[Harpoon] Open Harpoon GUI" }
+			{ noremap = true, silent = true, desc = "[Harpoon] Toggle menu" }
 		)
 	end,
 }

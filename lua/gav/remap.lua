@@ -153,6 +153,31 @@ keymap.set("n", "<leader>uw", function()
   vim.opt.wrap = not vim.opt.wrap
 end, { desc = "Toggle line wrap" })
 
+
+-- ============================================================================
+-- AI / AGENTIC WORKFLOWS
+-- ============================================================================
+
+keymap.set("n", "<leader>aa", "<cmd>CopilotChatToggle<CR>", { desc = "AI chat toggle" })
+keymap.set("n", "<leader>ae", "<cmd>CopilotChatExplain<CR>", { desc = "AI explain code" })
+keymap.set("n", "<leader>ax", "<cmd>CopilotChatFix<CR>", { desc = "AI fix diagnostics" })
+keymap.set("n", "<leader>ap", "<cmd>CopilotChat AgentPlan<CR>", { desc = "AI implementation plan" })
+keymap.set("v", "<leader>ar", "<cmd>CopilotChat AgentRefactor<CR>", { desc = "AI refactor selection" })
+keymap.set("n", "<leader>at", "<cmd>CopilotChat AgentTests<CR>", { desc = "AI suggest tests" })
+keymap.set("n", "<leader>ai", function()
+  local ok = pcall(require, "CopilotChat")
+  if not ok then
+    vim.notify("CopilotChat is not available", vim.log.levels.WARN)
+    return
+  end
+
+  vim.ui.input({ prompt = "Ask AI > " }, function(input)
+    if input and input ~= "" then
+      vim.cmd("CopilotChat " .. input)
+    end
+  end)
+end, { desc = "AI ask anything" })
+
 -- ============================================================================
 -- INSERT MODE
 -- ============================================================================
