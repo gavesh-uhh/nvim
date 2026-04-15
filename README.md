@@ -23,6 +23,21 @@ Clone this repository:
 git clone https://github.com/gavesh-uhh/nvim.git .
 ```
 
+
+## Keybinds
+
+A complete keybind cheat sheet is available in [`KEYBINDS.md`](./KEYBINDS.md).
+
+## AI / Agentic shortcuts
+
+- `<leader>aa` toggle Copilot Chat
+- `<leader>ae` explain current code
+- `<leader>ax` fix diagnostics
+- `<leader>ap` create implementation plan
+- `<leader>ar` refactor selected code
+- `<leader>at` suggest minimal tests
+- `<leader>ai` ask a custom question
+
 ## License
 
 MIT License. Use, modify, and distribute freely. (aka "dude i dont care")

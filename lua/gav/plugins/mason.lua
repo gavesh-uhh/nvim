@@ -1,5 +1,6 @@
 return {
-  "mason-org/mason-lspconfig.nvim",
+  "mason-org/mason.nvim",
+  cmd = { "Mason", "MasonInstall", "MasonUninstall", "MasonUpdate" },
   dependencies = {
     "mason-org/mason-lspconfig.nvim",
     "WhoIsSethDaniel/mason-tool-installer.nvim",
